@@ -1,0 +1,17 @@
+[package]
+name = "arena-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+arena-domain = { path = "../arena-domain" }
+arena-api = { path = "../arena-api" }
+arena-storage = { path = "../arena-storage" }
+arena-i18n = { path = "../arena-i18n" }
+eframe.workspace = true
+egui.workspace = true
+open.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
