@@ -1,0 +1,92 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-desktop:
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            artifact: arena-unofficially-linux-x86_64
+            bin: arena-app
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            artifact: arena-unofficially-windows-x86_64.exe
+            bin: arena-app.exe
+          - os: macos-latest
+            target: aarch64-apple-darwin
+            artifact: arena-unofficially-macos-arm64
+            bin: arena-app
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - name: Install Linux deps
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libgtk-3-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libxkbcommon-dev libssl-dev
+      - run: cargo build --release --target ${{ matrix.target }} -p arena-app
+      - name: Stage artifact
+        shell: bash
+        run: |
+          mkdir -p dist
+          cp "target/${{ matrix.target }}/release/${{ matrix.bin }}" "dist/${{ matrix.artifact }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: dist/${{ matrix.artifact }}
+
+  build-android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+      - uses: android-actions/setup-android@v3
+      - name: Install cargo-ndk
+        run: cargo install cargo-ndk
+      - name: Build Android shared library
+        run: cargo ndk -t arm64-v8a -o dist/android/jniLibs build --release -p arena-app
+      # Nota: per generare il file .apk finale aggiungere il wrapper Gradle in android/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: arena-unofficially-android-arm64
+          path: dist/android
+
+  build-ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios
+      - name: Build iOS static/dynamic library
+        run: cargo build --release --target aarch64-apple-ios -p arena-app
+      # Nota: per impacchettare e firmare il file .ipa finale è necessario un progetto Xcode e certificati Apple Developer
+      - uses: actions/upload-artifact@v4
+        with:
+          name: arena-unofficially-ios-arm64
+          path: target/aarch64-apple-ios/release/
+
+  create-release:
+    needs: [build-desktop, build-android, build-ios]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: artifacts/**/*
+          generate_release_notes: true

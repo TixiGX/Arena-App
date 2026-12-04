@@ -1,0 +1,10 @@
+[package]
+name = "arena-i18n"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+arena-domain = { path = "../arena-domain" }
+serde.workspace = true
+serde_json.workspace = true
